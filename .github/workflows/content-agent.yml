@@ -138,11 +138,7 @@ jobs:
           set +e
           python -m agent.main
           code=$?
-          if [ "$code" -eq 2 ]; then
-            echo "::warning::Some quality checks failed. See quality_report.json and the review issue."
-            exit 0
-          fi
-          exit $code
+          exit "$code"
 
       - name: Upload campaign (pins, cards, videos, scripts, editor.html, summary)
         if: always()
@@ -153,8 +149,8 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      - name: Commit draft
-        if: steps.gen.outputs.draft_id != ''
+      - name: Commit draft (also retain incomplete drafts for review)
+        if: always() && steps.gen.outputs.draft_id != ''
         run: |
           git config user.name "content-agent"
           git config user.email "content-agent@users.noreply.github.com"
@@ -164,7 +160,7 @@ jobs:
           git push
 
       - name: Open review issue
-        if: steps.gen.outputs.draft_id != ''
+        if: always() && steps.gen.outputs.draft_id != ''
         env:
           GH_TOKEN: ${{ github.token }}
           DRAFT_ID: ${{ steps.gen.outputs.draft_id }}
