@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 W, H = 1000, 1500
 DEFAULT_DOMAIN = "summersection.com"
 MIN_BG_SIDE = 500          # article images smaller than this (icons, logos, avatars) are not used as backgrounds
-MAX_BG_TRIES = 5
+MAX_BG_TRIES = 20
 
 # The fonts used here have no emoji or symbols; they would be drawn as empty boxes.
 _NO_GLYPH = re.compile("[\U0001F000-\U0001FFFF\u2190-\u21FF\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\uFE00-\uFE0F\u200D]")
@@ -45,6 +45,17 @@ def _download_image(url: str, min_side: int = MIN_BG_SIDE):
         return im
     except Exception:
         return None
+
+
+def first_usable_image(article_images: list[str], video_images: list[str] | None = None):
+    """Return the first usable editorial/video photo and its source; never fabricate a background."""
+    candidates = (("article_image", article_images or []), ("video_thumbnail", video_images or []))
+    for source, urls in candidates:
+        for url in urls[:20]:
+            image = _download_image(url)
+            if image is not None:
+                return image, source
+    return None, "none"
 
 
 def _ai_background(api_key: str, model: str, prompt: str):
