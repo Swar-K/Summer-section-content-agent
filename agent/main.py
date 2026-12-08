@@ -144,11 +144,15 @@ def run():
     images = with_video_thumbnails(article.get("image_urls", []), video["thumbnail_urls"] if video and kind != "video" else [])
     quality, campaign_pins = [], []
     seen_hashes: dict[str, int] = {}
+    ai_backgrounds_enabled = settings.use_ai_backgrounds
     for pin in plan["pins"]:
         number = int(pin["number"])
         image_path = out / f"pin_{number:02d}.png"
         image_meta = render_pin(pin, brand, image_path, images, settings.openai_api_key, settings.image_model,
-                                settings.use_ai_backgrounds, cta_label=cta_label, assets_dir=out / "assets")
+                                ai_backgrounds_enabled, cta_label=cta_label, assets_dir=out / "assets")
+        if image_meta.get("ai_background_failed") and ai_backgrounds_enabled:
+            ai_backgrounds_enabled = False
+            print("  AI image generation failed; disabling further AI image calls and using source-photo fallbacks.")
         print(f"  Pin {number:02d}: photo background = {image_meta['background_source']}")
         result = check_pin(image_path, pin, article["url"], image_meta)
         digest = hashlib.sha1(image_path.read_bytes()).hexdigest()
