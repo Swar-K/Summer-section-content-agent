@@ -145,6 +145,7 @@ def render_pin(pin: dict, brand: dict, destination: Path, article_images: list[s
     number = int(pin.get("number", 1))
     style = effective_style(pin)
     bg, source, bg_file = None, "brand_template", ""
+    ai_background_failed = False
     choice = style["background"]
 
     if choice.startswith("asset:"):
@@ -154,10 +155,12 @@ def render_pin(pin: dict, brand: dict, destination: Path, article_images: list[s
             bg = Image.open(Path(assets_dir) / bg_file).convert("RGB")
             source = "asset"
     elif choice == "auto":
-        if use_ai_backgrounds and openai_key:
+        if use_ai_backgrounds and openai_key and pin.get("image_prompt"):
             bg = _ai_background(openai_key, image_model, pin.get("image_prompt", ""))
             if bg is not None:
                 source = "ai"
+            else:
+                ai_background_failed = True
         # Fall back to an article image: try a few candidates, skipping icons/logos/broken files.
         if bg is None and article_images:
             for k in range(min(MAX_BG_TRIES, len(article_images))):
@@ -235,4 +238,5 @@ def render_pin(pin: dict, brand: dict, destination: Path, article_images: list[s
     effective = dict(style)
     effective["background"] = f"asset:{bg_file}" if bg_file else "none"
     return {"path": str(destination), "width": W, "height": H, "template_variant": variant + 1,
-            "background_source": source, "background_file": bg_file, "clipped": clipped, "style": effective}
+            "background_source": source, "background_file": bg_file, "ai_background_failed": ai_background_failed,
+            "clipped": clipped, "style": effective}
