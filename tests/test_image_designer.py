@@ -78,7 +78,8 @@ def test_ai_background_failure_is_reported_and_source_photo_is_used(tmp_path, mo
 
     monkeypatch.setattr(d, "_ai_background", lambda *a, **k: None)
     monkeypatch.setattr(d.requests, "get", lambda *a, **k: Response())
-    meta = render_pin(pin(1), BRAND, tmp_path / "pin.png",
-                      ["https://example.com/photo.jpg"], "key", use_ai_backgrounds=True)
+    meta = render_pin({**pin(1), "image_prompt": "A clean editorial home photo"},
+                      BRAND, tmp_path / "pin.png", ["https://example.com/photo.jpg"],
+                      "key", use_ai_backgrounds=True)
     assert meta["ai_background_failed"] is True
     assert meta["background_source"] == "article_image"
