@@ -12,7 +12,7 @@ from .article_reader import extract_article
 from .video_reader import load_video
 from .groq_brain import analyze_and_plan, analyze_video, plan_posts, plan_video_scripts
 from .boards import assign_boards, load_boards
-from .image_designer import render_pin
+from .image_designer import render_pin, first_usable_image
 from .facebook_card import render_facebook_card, render_instagram_card
 from .quality_checker import check_pin, check_facebook, check_instagram, check_scripts
 from .links import add_utm
@@ -149,6 +149,7 @@ def run():
         image_path = out / f"pin_{number:02d}.png"
         image_meta = render_pin(pin, brand, image_path, images, settings.openai_api_key, settings.image_model,
                                 settings.use_ai_backgrounds, cta_label=cta_label, assets_dir=out / "assets")
+        print(f"  Pin {number:02d}: photo background = {image_meta['background_source']}")
         result = check_pin(image_path, pin, article["url"], image_meta)
         digest = hashlib.sha1(image_path.read_bytes()).hexdigest()
         if digest in seen_hashes:
@@ -187,8 +188,20 @@ def run():
         video_line = video_url if (settings.include_video_link and kind == "both") else ""
 
         fb_card, ig_card = out / "facebook_card.png", out / "instagram_card.png"
-        fb_meta = render_facebook_card(posts["facebook"], brand, fb_card, footers["fb"])
-        ig_meta = render_instagram_card(posts["instagram"], brand, ig_card, footers["ig"])
+        video_thumbs = video.get("thumbnail_urls", []) if video else []
+        fb_background, fb_background_source = first_usable_image(article.get("image_urls", []), video_thumbs)
+        ig_background, ig_background_source = first_usable_image(
+            article.get("image_urls", [])[1:], video_thumbs[1:]
+        )
+        if fb_background is None:
+            print("  WARNING: no usable source photo found for Facebook.")
+        if ig_background is None:
+            print("  WARNING: no usable source photo found for Instagram.")
+        fb_meta = render_facebook_card(posts["facebook"], brand, fb_card, footers["fb"],
+                                       fb_background, fb_background_source)
+        ig_meta = render_instagram_card(posts["instagram"], brand, ig_card, footers["ig"],
+                                        ig_background or fb_background,
+                                        ig_background_source if ig_background is not None else fb_background_source)
         fb_message = dr.build_facebook_message(posts["facebook"], settings.disclosure, fb_link, video_line, label)
         ig_caption = dr.build_instagram_caption(posts["instagram"], settings.disclosure)
         reel_md = dr.build_reel_md(title, scripts["reel"], ig_link)
@@ -246,7 +259,7 @@ def run():
             {"passed_count": passed_count, "total": len(all_checks), "issues": all_issues, "notes": notes},
             settings.run_url, os.environ.get("GITHUB_REPOSITORY", "owner/repo"),
             os.environ.get("GITHUB_REF_NAME", "main"), board_report, video_files, kind)
-        dr.write_draft(settings.drafts_dir, draft_id, {
+        draft_payload = {
             "status": "pending",
             "created": datetime.now(timezone.utc).isoformat(),
             "article_url": article["url"],
@@ -255,8 +268,15 @@ def run():
             "video_url": video_url,
             "facebook_message": fb_message,
             "campaign_folder": campaign_slug,
-        }, {"facebook_card.png": out / "facebook_card.png", "instagram_card.png": out / "instagram_card.png"},
-            issue_md)
+            "pinterest_pins": campaign_pins,
+            "facebook_image": "facebook_card.png",
+            "instagram_image": "instagram_card.png",
+            "quality_passed": all_passed,
+        }
+        draft_images = {"facebook_card.png": out / "facebook_card.png",
+                        "instagram_card.png": out / "instagram_card.png"}
+        draft_images.update({p["image_file"]: out / p["image_file"] for p in campaign_pins})
+        dr.write_draft(settings.drafts_dir, draft_id, draft_payload, draft_images, issue_md)
 
     campaign = {
         "brand": brand["brand"],
