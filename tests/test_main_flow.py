@@ -1,5 +1,7 @@
 import json
 from pathlib import Path
+from PIL import Image
+from agent import image_designer
 from agent import main as m
 from agent.config import Settings
 
@@ -13,10 +15,10 @@ def make_settings(tmp_path, **kw):
 
 
 ARTICLE = {"url": "https://example.com/post/", "submitted_url": "https://example.com/post/", "title": "Best Draft Stoppers",
-           "headings": [], "text": "x" * 500, "image_urls": [], "description": ""}
+           "headings": [], "text": "x" * 500, "image_urls": ["https://example.com/photo.jpg"], "description": ""}
 
 VIDEO = {"video_id": "abcdefghijk", "url": "https://www.youtube.com/watch?v=abcdefghijk", "title": "Draft stopper test",
-         "source": "transcript", "thumbnail_urls": [], "frame_urls": [], "blocks": [], "notes": "", "duration_seconds": 600,
+         "source": "transcript", "thumbnail_urls": ["https://example.com/video-thumb.jpg"], "frame_urls": [], "blocks": [], "notes": "", "duration_seconds": 600,
          "chapters": [{"start": 0, "title": "Intro"}], "description": "d", "tags": []}
 ANALYSIS = {"video_summary": "A test of three draft stoppers.", "key_points": ["k"], "moments": [{"time": "", "point": "gap test"}],
             "products_shown": [], "statements_in_video": [], "clip_candidates": [], "source": "transcript",
@@ -66,6 +68,10 @@ def patch_all(monkeypatch, tmp_path, video=True, video_source="transcript", arti
     monkeypatch.setattr(m, "extract_article", no_article)
     monkeypatch.setattr(m, "load_video", lambda *a, **k: {**VIDEO, "source": video_source})
     monkeypatch.setattr(m, "analyze_video", lambda *a, **k: {**ANALYSIS, "source": video_source})
+    monkeypatch.setattr(m, "first_usable_image",
+                        lambda *a, **k: (Image.new("RGB", (900, 1200), "#99aa88"), "article_image"))
+    monkeypatch.setattr(image_designer, "_download_image",
+                        lambda url: Image.new("RGB", (900, 1200), "#99aa88"))
     monkeypatch.setattr(m, "analyze_and_plan", fake_plan)
     monkeypatch.setattr(m, "plan_posts", fake_posts)
     monkeypatch.setattr(m, "plan_video_scripts", fake_scripts)
@@ -106,6 +112,9 @@ def test_review_draft_has_both_cards_and_tracked_links(tmp_path, monkeypatch):
                    "article + video", "Alt text: alt 1", "Board suggestions"):
         assert needle in issue, needle
     assert (drafts[0] / "facebook_card.png").exists() and (drafts[0] / "instagram_card.png").exists()
+    assert all((drafts[0] / f"pin_{i:02d}.png").exists() for i in range(1, 11))
+    assert "![Pinterest Pin 1]" in issue
+    assert len(d["pinterest_pins"]) == 10
 
 
 def test_article_only_mode(tmp_path, monkeypatch):
