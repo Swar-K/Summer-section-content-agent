@@ -142,7 +142,8 @@ def build_issue_md(draft_id: str, article: dict, fb_message: str, ig_caption: st
         status = BOARD_LABEL.get(p.get("board_status", ""), "")
         lines += ["", f"### Pin {p['number']}: {p['title']}",
                   f"Board: {p.get('board', '')}" + (f" ({status})" if status else "") + f" | Image: `{p['image_file']}`",
-                  f"Link: {p['destination_url']}"]
+                  f"Link: {p['destination_url']}",
+                  f"![Pinterest Pin {p['number']}]({raw}/{p['image_file']}?raw=true)"]
         if p.get("alt_text"):
             lines.append(f"Alt text: {p['alt_text']}")
         lines += ["", p["description"]]

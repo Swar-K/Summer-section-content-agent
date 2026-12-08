@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter
 W, H = 1000, 1500
 DEFAULT_DOMAIN = "summersection.com"
 MIN_BG_SIDE = 500          # article images smaller than this (icons, logos, avatars) are not used as backgrounds
-MAX_BG_TRIES = 5
+MAX_BG_TRIES = 20
 
 # The fonts used here have no emoji or symbols; they would be drawn as empty boxes.
 _NO_GLYPH = re.compile("[\U0001F000-\U0001FFFF\u2190-\u21FF\u2300-\u23FF\u2600-\u27BF\u2B00-\u2BFF\uFE00-\uFE0F\u200D]")
@@ -45,6 +45,17 @@ def _download_image(url: str, min_side: int = MIN_BG_SIDE):
         return im
     except Exception:
         return None
+
+
+def first_usable_image(article_images: list[str], video_images: list[str] | None = None):
+    """Return the first usable editorial/video photo and its source; never fabricate a background."""
+    candidates = (("article_image", article_images or []), ("video_thumbnail", video_images or []))
+    for source, urls in candidates:
+        for url in urls[:20]:
+            image = _download_image(url)
+            if image is not None:
+                return image, source
+    return None, "none"
 
 
 def _ai_background(api_key: str, model: str, prompt: str):
@@ -98,7 +109,7 @@ def _fit_text(draw, text, sizes, max_width, max_lines, bold):
 
 
 PALETTE_KEYS = ["ivory", "cream", "champagne", "sage", "blush"]
-DEFAULT_OVERLAY = 155
+DEFAULT_OVERLAY = 105
 
 
 def default_style(number: int) -> dict:
@@ -134,6 +145,7 @@ def render_pin(pin: dict, brand: dict, destination: Path, article_images: list[s
     number = int(pin.get("number", 1))
     style = effective_style(pin)
     bg, source, bg_file = None, "brand_template", ""
+    ai_background_failed = False
     choice = style["background"]
 
     if choice.startswith("asset:"):
@@ -143,10 +155,12 @@ def render_pin(pin: dict, brand: dict, destination: Path, article_images: list[s
             bg = Image.open(Path(assets_dir) / bg_file).convert("RGB")
             source = "asset"
     elif choice == "auto":
-        if use_ai_backgrounds and openai_key:
+        if use_ai_backgrounds and openai_key and pin.get("image_prompt"):
             bg = _ai_background(openai_key, image_model, pin.get("image_prompt", ""))
             if bg is not None:
                 source = "ai"
+            else:
+                ai_background_failed = True
         # Fall back to an article image: try a few candidates, skipping icons/logos/broken files.
         if bg is None and article_images:
             for k in range(min(MAX_BG_TRIES, len(article_images))):
@@ -224,4 +238,5 @@ def render_pin(pin: dict, brand: dict, destination: Path, article_images: list[s
     effective = dict(style)
     effective["background"] = f"asset:{bg_file}" if bg_file else "none"
     return {"path": str(destination), "width": W, "height": H, "template_variant": variant + 1,
-            "background_source": source, "background_file": bg_file, "clipped": clipped, "style": effective}
+            "background_source": source, "background_file": bg_file, "ai_background_failed": ai_background_failed,
+            "clipped": clipped, "style": effective}

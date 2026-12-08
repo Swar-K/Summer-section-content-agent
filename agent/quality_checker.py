@@ -22,6 +22,8 @@ def check_pin(path: Path, pin: dict, expected_url: str, image_meta: dict | None 
     headline = str(pin.get("headline", ""))
     if len(headline) > 90:
         issues.append("Headline is too long for the intended mobile-first design.")
+    if not image_meta or image_meta.get("background_source") not in {"ai", "article_image", "video_thumbnail", "asset"}:
+        issues.append("No usable photo background was included in this Pinterest pin.")
     if image_meta and image_meta.get("clipped"):
         issues.append("On-image text did not fit and was cut off. Shorten the headline or subheadline.")
     return {"passed": not issues, "issues": issues, "image": str(path)}
@@ -41,6 +43,8 @@ def _check_card(path: Path, block: dict, kind: str, image_meta: dict | None) -> 
     tips = block.get("tips") or []
     if len(tips) != 3 or not all(str(t).strip() for t in tips):
         issues.append(f"{kind} card needs exactly 3 non-empty points.")
+    if not image_meta or image_meta.get("background_source") not in {"ai", "article_image", "video_thumbnail", "asset"}:
+        issues.append(f"{kind} card has no usable photo background.")
     if image_meta and image_meta.get("clipped"):
         issues.append(f"Text on the {kind} card did not fit and was cut off.")
     return issues

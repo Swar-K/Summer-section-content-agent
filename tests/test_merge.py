@@ -45,7 +45,9 @@ def test_message_builders():
 
 def test_cards_render_at_size_and_differ(tmp_path):
     p1, p2 = tmp_path / "fb.png", tmp_path / "ig.png"
-    m1, m2 = render_facebook_card(FB, BRAND, p1), render_instagram_card(IG, BRAND, p2)
+    photo = Image.new("RGB", (900, 1200), "#99aa88")
+    m1 = render_facebook_card(FB, BRAND, p1, background=photo, background_source="article_image")
+    m2 = render_instagram_card(IG, BRAND, p2, background=photo, background_source="article_image")
     assert Image.open(p1).size == (1080, 1350) == Image.open(p2).size
     assert m1["clipped"] is False and m2["clipped"] is False
     assert p1.read_bytes() != p2.read_bytes()
