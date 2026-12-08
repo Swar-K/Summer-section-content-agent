@@ -60,3 +60,25 @@ def test_background_skips_unusable_images_and_reports_source(tmp_path, monkeypat
     assert meta["background_source"] == "article_image"
     meta2 = render_pin(pin(2), BRAND, tmp_path / "q.png", ["https://example.com/logo.png"])
     assert meta2["background_source"] == "brand_template"
+
+
+
+def test_ai_background_failure_is_reported_and_source_photo_is_used(tmp_path, monkeypatch):
+    import io
+    import agent.image_designer as d
+
+    def photo_bytes():
+        buf = io.BytesIO()
+        Image.new("RGB", (900, 1200), "#99aa88").save(buf, "PNG")
+        return buf.getvalue()
+
+    class Response:
+        content = photo_bytes()
+        def raise_for_status(self): pass
+
+    monkeypatch.setattr(d, "_ai_background", lambda *a, **k: None)
+    monkeypatch.setattr(d.requests, "get", lambda *a, **k: Response())
+    meta = render_pin(pin(1), BRAND, tmp_path / "pin.png",
+                      ["https://example.com/photo.jpg"], "key", use_ai_backgrounds=True)
+    assert meta["ai_background_failed"] is True
+    assert meta["background_source"] == "article_image"
