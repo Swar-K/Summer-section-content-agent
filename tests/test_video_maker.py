@@ -74,7 +74,9 @@ def test_one_failing_video_does_not_stop_the_others(tmp_path, monkeypatch):
     assert any("No usable images" in n for n in res["notes"]) and any("silent" in n for n in res["notes"])
 
 
-def test_voice_service_missing_returns_false_not_an_error(tmp_path):
+def test_voice_service_missing_returns_false_not_an_error(tmp_path, monkeypatch):
+    import sys
+    monkeypatch.setitem(sys.modules, "edge_tts", None)
     assert vm.tts_to_file("hello", "en-US-AndrewNeural", tmp_path / "a.mp3") is False
 
 
