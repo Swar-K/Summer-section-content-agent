@@ -109,7 +109,7 @@ def _fit_text(draw, text, sizes, max_width, max_lines, bold):
 
 
 PALETTE_KEYS = ["ivory", "cream", "champagne", "sage", "blush"]
-DEFAULT_OVERLAY = 155
+DEFAULT_OVERLAY = 105
 
 
 def default_style(number: int) -> dict:
